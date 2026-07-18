@@ -1,0 +1,4 @@
+from apps.tracking.routing import websocket_urlpatterns as tracking_urlpatterns
+from apps.notifications.routing import websocket_urlpatterns as notifications_urlpatterns
+
+websocket_urlpatterns = tracking_urlpatterns + notifications_urlpatterns

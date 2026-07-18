@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+/* Manual dark mode: toggled by ThemeContext via data-theme="dark" on <html> */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  /* --- Color tokens (see /DESIGN-mastercard.md) --- */
+  --color-cream: #f3f0ee;
+  --color-cream-lifted: #fcfbfa;
+  --color-bone: #f4f4f4;
+  --color-ghost: #e8e2da;
+
+  --color-ink: #141413;
+  --color-charcoal: #262627;
+  --color-slate: #696969;
+  --color-granite: #555555;
+  --color-graphite: #565656;
+  --color-taupe: #d1cdc7;
+
+  --color-signal: #cf4500;
+  --color-signal-light: #f37338;
+  --color-clay: #9a3a0a;
+  --color-link: #3860be;
+
+  --color-mc-red: #eb001b;
+  --color-mc-yellow: #f79e1b;
+
+  /* Status colors used by StatusBadge across booking states */
+  --color-status-pending: #f37338;
+  --color-status-active: #3860be;
+  --color-status-done: #1e8a5f;
+  --color-status-cancelled: #b3261e;
+
+  /* --- Radii: Mastercard deliberately skips the 8-16px middle ground --- */
+  --radius-btn: 20px;
+  --radius-consent: 24px;
+  --radius-stadium: 40px;
+  --radius-pill: 999px;
+
+  /* --- Typography --- */
+  --font-sans:
+    "Sofia Sans", "Inter", system-ui, -apple-system, Arial, sans-serif;
+
+  /* --- Shadows: atmospheric, wide-spread, low-opacity --- */
+  --shadow-nav: 0px 4px 24px 0px rgba(0, 0, 0, 0.04);
+  --shadow-card: 0px 24px 48px 0px rgba(0, 0, 0, 0.08);
+  --shadow-dramatic: 0px 70px 110px 0px rgba(0, 0, 0, 0.25);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-cream text-ink dark:bg-ink dark:text-cream;
+    font-family: var(--font-sans);
+    font-weight: 450;
+    line-height: 1.4;
+    -webkit-font-smoothing: antialiased;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    font-size: 64px;
+    line-height: 1;
+  }
+
+  h2 {
+    font-size: 36px;
+    line-height: 1.22;
+  }
+
+  h3 {
+    font-size: 24px;
+    line-height: 1.2;
+  }
+
+  #root {
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+  }
+}
+
+@layer utilities {
+  .eyebrow {
+    @apply text-ink dark:text-cream inline-flex items-center gap-2 text-[14px] font-bold tracking-[0.04em] uppercase;
+  }
+  .eyebrow::before {
+    content: "";
+    @apply bg-signal-light inline-block h-1.5 w-1.5 rounded-full;
+  }
+}

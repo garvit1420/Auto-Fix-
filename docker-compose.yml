@@ -1,0 +1,119 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: autofix
+      POSTGRES_PASSWORD: autofix
+      POSTGRES_DB: autofix
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U autofix -d autofix"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: runs migrations to completion before backend/celery_worker
+  # start. Without this, both of those services (which share this image)
+  # would race to CREATE TABLE against a fresh database on first boot.
+  migrate:
+    build:
+      context: ./backend
+      args:
+        REQUIREMENTS_FILE: requirements/dev.txt
+    command: python manage.py migrate --noinput
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://autofix:autofix@db:5432/autofix
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        REQUIREMENTS_FILE: requirements/dev.txt
+    # Daphne serves both HTTP and WebSocket (Channels 4.x dropped its old
+    # runserver override, so manage.py runserver would be HTTP-only here);
+    # watchfiles wraps it for autoreload during development.
+    command: watchfiles --target-type command "daphne -b 0.0.0.0 -p 8000 config.asgi:application" apps config
+
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://autofix:autofix@db:5432/autofix
+      REDIS_URL: redis://redis:6379
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      CORS_ALLOWED_ORIGINS: http://localhost:5173
+      FRONTEND_URL: http://localhost:5173
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    ports:
+      - "8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  celery_worker:
+    build:
+      context: ./backend
+      args:
+        REQUIREMENTS_FILE: requirements/dev.txt
+    command: celery -A config worker -l info
+    env_file:
+      - ./backend/.env
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: postgres://autofix:autofix@db:5432/autofix
+      REDIS_URL: redis://redis:6379
+    volumes:
+      - ./backend:/app
+      - media_data:/app/media
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:8000
+      VITE_WS_PROXY_TARGET: ws://backend:8000
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:
+  media_data:
